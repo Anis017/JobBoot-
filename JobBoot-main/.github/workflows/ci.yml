@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend deps
+        run: pip install -r backend/requirements.txt pytest-cov
+      - name: Run backend tests (with coverage gate)
+        env:
+          DATABASE_URL: sqlite:///./test.db
+          JWT_SECRET: test-secret-change-me
+          OWNER_EMAIL: owner@example.com
+          OWNER_BOOTSTRAP_SECRET: test-owner-secret
+          ENVIRONMENT: test
+        run: pytest tests -v --cov=backend/app --cov-report=term --cov-fail-under=70
+      - name: Audit Python dependencies (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+      - name: Audit npm dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: npx tsc --noEmit
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install backend deps
+        run: pip install -r backend/requirements.txt
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Start servers and run Playwright smoke tests
+        env:
+          DATABASE_URL: sqlite:///./e2e.db
+          JWT_SECRET: e2e-secret-key-for-playwright-123456
+          OWNER_EMAIL: owner@example.com
+          OWNER_BOOTSTRAP_SECRET: e2e-owner-secret
+          ENVIRONMENT: test
+          AI_PROVIDER: template
+          EMAIL_APPLY_DRY_RUN: "true"
+          STRIPE_SECRET_KEY: ""
+          STRIPE_WEBHOOK_SECRET: ""
+        run: |
+          (cd backend && python -m uvicorn app.main:app --port 8000 > /tmp/backend.log 2>&1 &)
+          (cd frontend && npm run start > /tmp/frontend.log 2>&1 &)
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health >/dev/null && curl -sf http://127.0.0.1:3000/login >/dev/null; then
+              echo "servers ready"
+              break
+            fi
+            sleep 2
+          done
+          cd frontend && npx playwright test
+      - name: Dump server logs on failure
+        if: failure()
+        run: |
+          echo "=== backend ==="; tail -100 /tmp/backend.log || true
+          echo "=== frontend ==="; tail -100 /tmp/frontend.log || true
+</content>

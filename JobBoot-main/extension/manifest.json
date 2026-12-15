@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "JobBoot Auto-Apply Copilot",
+  "version": "2.0.0",
+  "description": "Safely autofill ATS job forms (Lever, Greenhouse, Ashby, WTTJ, LinkedIn) with your JobBoot SaaS profile and Gemini AI answers.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*",
+    "https://*.greenhouse.io/*",
+    "https://*.lever.co/*",
+    "https://*.ashbyhq.com/*",
+    "https://*.welcometothejungle.com/*",
+    "https://*.linkedin.com/*",
+    "https://*.smartrecruiters.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.teamtailor.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JobBoot Auto-Apply"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.greenhouse.io/*",
+        "https://*.lever.co/*",
+        "https://*.ashbyhq.com/*",
+        "https://*.welcometothejungle.com/*",
+        "https://*.linkedin.com/*",
+        "https://*.smartrecruiters.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.teamtailor.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

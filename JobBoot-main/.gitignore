@@ -1,0 +1,48 @@
+# Fichiers sensibles — ne jamais commiter
+cv.pdf
+context.json
+!cv.pdf.enc
+job_scraper/credentials.json
+job_scraper/token.json
+.env
+!**/.env.example
+backend/.env
+backend/.dev_jwt_secret
+frontend/.env.local
+frontend/.env*
+!frontend/.env.example
+
+# Bases et uploads SaaS
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+backend/*.db
+backend/uploads/
+backend/data/
+backups/
+
+# Rapports générés
+output/
+*.log
+*.log.*
+*_base64.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/

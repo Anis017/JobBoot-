@@ -1,0 +1,184 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jobboot
+      POSTGRES_PASSWORD: jobboot
+      POSTGRES_DB: jobboot
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobboot -d jobboot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=postgresql://jobboot:jobboot@db:5432/jobboot
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/app/backend/uploads
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-eu-west-3}
+      - FRONTEND_URL=${FRONTEND_URL:-https://app.jobboot.app}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://app.jobboot.app}
+    volumes:
+      - jobboot_uploads:/app/backend/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: celery -A app.celery_app.celery_app worker -Q default --loglevel=info
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=postgresql://jobboot:jobboot@db:5432/jobboot
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/app/backend/uploads
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - jobboot_uploads:/app/backend/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Worker scraping dédié (queue "scraping") : Playwright est lourd en CPU/RAM,
+  # il ne doit jamais affamer le worker applicatif ni l'API.
+  celery-scraper:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: celery -A app.celery_app.celery_app worker -Q scraping --concurrency=2 --loglevel=info
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=postgresql://jobboot:jobboot@db:5432/jobboot
+      - REDIS_URL=redis://redis:6379/0
+      - UPLOAD_DIR=/app/backend/uploads
+      - S3_BUCKET=${S3_BUCKET:-}
+      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL:-}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - jobboot_uploads:/app/backend/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Planificateur Celery beat : UNE seule instance (precisemment : pas de replicas).
+  # Declenche le job nocturne de fraicheur (jobboot.check_freshness_all, 03:17 UTC).
+  celery-beat:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: celery -A app.celery_app.celery_app beat --loglevel=info
+    env_file:
+      - backend/.env
+    environment:
+      - DATABASE_URL=postgresql://jobboot:jobboot@db:5432/jobboot
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - beat_data:/app/backend/celerybeat
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Stockage objet local (dev) : activer avec `docker compose --profile storage up -d`
+  # puis définir S3_BUCKET=jobboot-cvs, S3_ENDPOINT_URL=http://minio:9000,
+  # AWS_ACCESS_KEY_ID/MinIO_ROOT_USER, AWS_SECRET_ACCESS_KEY/MinIO_ROOT_PASSWORD.
+  minio:
+    image: minio/minio
+    profiles: ["storage"]
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER:-minioadmin}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://api.jobboot.app}
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # HTTPS production : decommenter + fournir ./certs/fullchain.pem et privkey.pem
+      # - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  db-backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: jobboot
+      PGPASSWORD: jobboot
+      PGDATABASE: jobboot
+      # Cle de chiffrement des dumps (AES-256-CBC/OpenSSL). Vide = dump clair (dev uniquement).
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c", "while true; do ts=$$(date +%F_%H%M%S); pg_dump -Fc > /backups/jobboot_$$ts.dump && if [ -n \"$$BACKUP_ENCRYPTION_KEY\" ] && command -v openssl >/dev/null 2>&1; then openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_ENCRYPTION_KEY -in /backups/jobboot_$$ts.dump -out /backups/jobboot_$$ts.dump.enc && rm -f /backups/jobboot_$$ts.dump; elif [ -n \"$$BACKUP_ENCRYPTION_KEY\" ]; then echo 'WARN: BACKUP_ENCRYPTION_KEY set but openssl missing, dump left unencrypted'; fi; find /backups -name 'jobboot_*.dump*' -mtime +14 -delete; sleep 86400; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  jobboot_uploads:
+  minio_data:
+  beat_data:
