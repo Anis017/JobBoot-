@@ -496,6 +496,25 @@ def test_health_ready_and_admin_analytics(client: TestClient):
     assert client.get("/api/admin/analytics", headers={"Authorization": f"Bearer {user_auth['access_token']}"}).status_code == 403
 
 
+def test_production_placeholder_secrets_are_rejected():
+    from app.settings import Settings
+
+    with pytest.raises(RuntimeError):
+        Settings(
+            environment="production",
+            jwt_secret="CHANGE_ME_JWT_SECRET_64_CHARS",
+            owner_email="CHANGE_ME_OWNER_EMAIL@example.com",
+            owner_bootstrap_secret="CHANGE_ME_OWNER_SECRET_32_CHARS",
+        ).validate_production_secrets()
+
+    Settings(
+        environment="production",
+        jwt_secret="a" * 64,
+        owner_email="owner@example.test",
+        owner_bootstrap_secret="b" * 32,
+    ).validate_production_secrets()
+
+
 def test_metrics_endpoint_exposed():
     pytest.importorskip("prometheus_fastapi_instrumentator")
     import app.main as main_mod

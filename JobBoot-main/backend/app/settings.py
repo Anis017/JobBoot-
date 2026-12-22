@@ -75,6 +75,15 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
 }
 
 
+def _is_placeholder_secret(value: str) -> bool:
+    v = (value or "").strip().lower()
+    if not v:
+        return True
+    if "change-me" in v or v.startswith("your-"):
+        return True
+    return "@example.com" in v
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=os.path.join(BACKEND_DIR, ".env"),
@@ -122,6 +131,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     frontend_url: str = "http://localhost:3000"
+    cookie_samesite: str = "lax"  # "none" si frontend et backend sont sur des domaines différents (ex: Vercel + Koyeb/Render)
     sentry_dsn: str = ""
     # N'activer que si le backend est uniquement joignable via un reverse-proxy de confiance (nginx) :
     # sinon un client direct peut usurper X-Forwarded-For pour contourner le rate-limit par IP.
@@ -139,13 +149,7 @@ class Settings(BaseSettings):
 
     def resolved_jwt_secret(self) -> str:
         secret = (self.jwt_secret or "").strip()
-        _PLACEHOLDERS = {"change-me", "change-me-to-a-long-random-secret"}
-        is_placeholder = (
-            not secret
-            or secret.lower() in _PLACEHOLDERS
-            or secret.lower().startswith("change-me-to-")
-        )
-        if secret and not is_placeholder:
+        if secret and not _is_placeholder_secret(secret):
             return secret
         if self.environment == "production":
             raise RuntimeError(
@@ -153,6 +157,21 @@ class Settings(BaseSettings):
                 "(placeholder/default values are rejected)"
             )
         return _load_or_create_dev_secret()
+
+    def validate_production_secrets(self) -> None:
+        if self.environment != "production":
+            return
+        self.resolved_jwt_secret()
+        if self.owner_email and _is_placeholder_secret(self.owner_email):
+            raise RuntimeError(
+                "OWNER_EMAIL must be a real email address in production "
+                "(placeholder/default values are rejected)"
+            )
+        if self.owner_bootstrap_secret and _is_placeholder_secret(self.owner_bootstrap_secret):
+            raise RuntimeError(
+                "OWNER_BOOTSTRAP_SECRET must be set to a strong, unique value in production "
+                "(placeholder/default values are rejected)"
+            )
 
 
 @lru_cache

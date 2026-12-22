@@ -21,6 +21,7 @@ backend/*.db
 backend/uploads/
 backend/data/
 backups/
+certs/
 
 # Rapports générés
 output/
@@ -46,3 +47,6 @@ frontend/out/
 *.tsbuildinfo
 frontend/test-results/
 frontend/playwright-report/
+.neon
+node_modules/
+.env.local

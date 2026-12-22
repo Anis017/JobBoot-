@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: jobboot-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: INSTALL_PLAYWRIGHT
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OWNER_BOOTSTRAP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

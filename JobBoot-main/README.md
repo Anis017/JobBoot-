@@ -1,6 +1,6 @@
 # JobBoot SaaS
 
-**Plateforme SaaS bilingue (FR/EN) de veille emploi, scoring intelligent, génération de candidatures IA (Gemini 4 / OpenAI) et auto-remplissage navigateur via Extension Chrome MV3.**
+**Plateforme SaaS bilingue (FR/EN) de veille emploi, scoring intelligent, génération de candidatures IA (Gemini / OpenAI) et auto-remplissage navigateur via Extension Chrome MV3.**
 
 Inclut un mode **Fondateur gratuit illimité (`OWNER_EMAIL`)** pendant que les utilisateurs externes passent par les plans **Free / Pro / Turbo** (Stripe Subscriptions).
 

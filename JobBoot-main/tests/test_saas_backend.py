@@ -592,7 +592,7 @@ def test_cookie_auth_and_logout(client: TestClient):
 
 
 def test_password_reset_flow_and_session_revocation(client: TestClient, monkeypatch):
-    import app.main as main_mod
+    import app.routers.auth as auth_router
 
     auth = _register(client, "resetme@example.com", password="Password123!", full_name="Reset Me")
     old_headers = {"Authorization": f"Bearer {auth['access_token']}"}
@@ -604,7 +604,7 @@ def test_password_reset_flow_and_session_revocation(client: TestClient, monkeypa
         captured["token"] = token
         return {"status": "dry_run"}
 
-    monkeypatch.setattr(main_mod, "send_password_reset_email", _capture)
+    monkeypatch.setattr(auth_router, "send_password_reset_email", _capture)
 
     # Email inconnu : même réponse générique (anti-énumération), aucun token émis
     unknown = client.post("/api/auth/forgot-password", json={"email": "ghost@example.com"})
@@ -636,14 +636,14 @@ def test_password_reset_flow_and_session_revocation(client: TestClient, monkeypa
 
 
 def test_discover_async_enqueue_when_redis_configured(client: TestClient, monkeypatch):
-    import app.main as main_mod
+    import app.routers.jobs as jobs_router
     from app.settings import get_settings
 
     monkeypatch.setenv("REDIS_URL", "redis://fake:6379/0")
     get_settings.cache_clear()
 
     enqueued: list[tuple] = []
-    monkeypatch.setattr(main_mod, "_enqueue_discovery", lambda *a: enqueued.append(a))
+    monkeypatch.setattr(jobs_router, "_enqueue_discovery", lambda *a: enqueued.append(a))
 
     auth = _register(client, "asyncdisc@example.com", full_name="Async Disc")
     headers = {"Authorization": f"Bearer {auth['access_token']}"}

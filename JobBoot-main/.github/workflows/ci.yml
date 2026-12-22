@@ -103,4 +103,3 @@ jobs:
         run: |
           echo "=== backend ==="; tail -100 /tmp/backend.log || true
           echo "=== frontend ==="; tail -100 /tmp/frontend.log || true
-</content>
