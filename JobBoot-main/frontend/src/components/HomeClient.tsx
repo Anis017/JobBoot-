@@ -92,7 +92,7 @@ export function HomeClient() {
   ];
 
   return (
-    <div className="min-h-screen bg-white text-[#1d1d1f]">
+    <div className="min-h-screen overflow-x-hidden bg-white text-[#1d1d1f]">
       <Navbar user={user} />
 
       <main>
@@ -129,16 +129,16 @@ export function HomeClient() {
         <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
           <div className="overflow-hidden rounded-3xl border border-black/[0.08] bg-[#f5f5f7] p-3 sm:p-5">
             <div className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white">
-              <div className="flex items-center justify-between border-b border-black/[0.06] bg-[#fafafa] px-4 py-3">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] bg-[#fafafa] px-4 py-3">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
                 </div>
-                <span className="text-[12px] font-medium text-[#6e6e73]">
+                <span className="min-w-0 truncate text-[12px] font-medium text-[#6e6e73]">
                   app.jobboot.app — {lang === "fr" ? "Veille & Candidatures" : "Discovery & Tailoring"}
                 </span>
-                <span className="w-10" />
+                <span className="hidden w-10 sm:inline-block" />
               </div>
 
               <div className="grid divide-y divide-black/[0.06] md:grid-cols-12 md:divide-x md:divide-y-0">

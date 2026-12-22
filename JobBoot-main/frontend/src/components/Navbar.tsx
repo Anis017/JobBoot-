@@ -51,11 +51,11 @@ export function Navbar({ user }: NavbarProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={() => setLang(lang === "fr" ? "en" : "fr")}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-[#6e6e73] transition-colors hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-[#6e6e73] transition-colors hover:bg-[#f5f5f7] hover:text-[#1d1d1f] sm:px-2.5"
             title="Switch FR / EN"
           >
             <Globe className="h-3.5 w-3.5" />
@@ -93,13 +93,13 @@ export function Navbar({ user }: NavbarProps) {
             <>
               <Link
                 href="/login"
-                className="rounded-full px-3.5 py-1.5 text-[13px] font-normal text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
+                className="whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12px] font-normal text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7] sm:px-3.5 sm:text-[13px]"
               >
                 {t("navLogin")}
               </Link>
               <Link
                 href="/register"
-                className="rounded-full bg-[#0071e3] px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-[#0077ed]"
+                className="whitespace-nowrap rounded-full bg-[#0071e3] px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-[#0077ed] sm:px-4 sm:text-[13px]"
               >
                 {t("navRegister")}
               </Link>
