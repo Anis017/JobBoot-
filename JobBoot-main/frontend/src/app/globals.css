@@ -12,6 +12,35 @@
   body {
     background-color: #ffffff;
     color: #1d1d1f;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, system-ui, sans-serif;
+    font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, system-ui, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: rgba(0, 113, 227, 0.14);
+    color: #005bb5;
+  }
+}
+
+@layer utilities {
+  .bg-dot-grid {
+    background-image: radial-gradient(rgba(29, 29, 31, 0.1) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .bg-hero-glow {
+    background:
+      radial-gradient(60% 45% at 50% 0%, rgba(0, 113, 227, 0.11) 0%, rgba(99, 102, 241, 0.05) 45%, transparent 100%);
+  }
+
+  .text-gradient-brand {
+    background: linear-gradient(135deg, #1d1d1f 0%, #0071e3 55%, #4f46e5 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }

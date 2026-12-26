@@ -3,17 +3,23 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Briefcase,
   CheckCircle2,
   Copy,
+  CreditCard,
   Crown,
   ExternalLink,
   FileUp,
+  ListChecks,
   Mail,
   RefreshCw,
   Rocket,
+  Search,
+  Shield,
   Sparkles,
   ShieldCheck,
   Trash2,
+  User,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { API_URL, apiFetch } from "@/lib/api";
@@ -655,57 +661,113 @@ export default function DashboardPage() {
   ];
   const showOnboarding = onboardingSteps.some((s) => !s.done);
 
+  const completedOnboarding = onboardingSteps.filter((s) => s.done).length;
+  const tabIcons: Record<TabId, React.ReactNode> = {
+    jobs: <Briefcase className="h-4 w-4" />,
+    applications: <ListChecks className="h-4 w-4" />,
+    profile: <User className="h-4 w-4" />,
+    billing: <CreditCard className="h-4 w-4" />,
+    admin: <Shield className="h-4 w-4" />,
+  };
+
+  const aiQuotaPercent = usage.unlimited
+    ? 100
+    : Math.min(
+        100,
+        Math.round(
+          (usage.used.ai_tailorings_this_month /
+            Math.max(1, usage.limits.ai_tailorings_per_month)) *
+            100
+        )
+      );
+
   return (
-    <div className="min-h-screen bg-[#f5f5f7] pb-16 text-[#1d1d1f]">
+    <div className="min-h-screen bg-[#f5f5f7] pb-20 text-[#1d1d1f]">
       <Navbar user={user} />
 
-      <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6">
         {/* Top Summary Bar */}
-        <div className="grid gap-4 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-medium text-slate-500">Plan</div>
-            <div className="mt-1 flex items-center gap-1.5 text-lg font-bold text-slate-900">
-              {user.is_owner && <Crown className="h-4 w-4 text-amber-500" />}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-soft transition-shadow hover:shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#6e6e73]">Plan</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <Crown className="h-4 w-4" />
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-xl font-bold tracking-tight text-[#1d1d1f]">
               {user.is_owner ? t("ownerBadge") : user.plan.toUpperCase()}
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-medium text-slate-500">
-              {lang === "fr" ? "Offres détectées" : "Matched Jobs"}
+
+          <div className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-soft transition-shadow hover:shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#6e6e73]">
+                {lang === "fr" ? "Offres détectées" : "Matched Jobs"}
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#eef6ff] text-[#0071e3]">
+                <Briefcase className="h-4 w-4" />
+              </span>
             </div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">{jobs.length}</div>
+            <div className="tabular-nums mt-2 text-2xl font-bold tracking-tight text-[#1d1d1f]">
+              {jobs.length}
+            </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-medium text-slate-500">
-              {lang === "fr" ? "Candidatures suivies" : "Applications"}
+
+          <div className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-soft transition-shadow hover:shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#6e6e73]">
+                {lang === "fr" ? "Candidatures suivies" : "Applications"}
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <ListChecks className="h-4 w-4" />
+              </span>
             </div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">{apps.length}</div>
+            <div className="tabular-nums mt-2 text-2xl font-bold tracking-tight text-[#1d1d1f]">
+              {apps.length}
+            </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-medium text-slate-500">
-              {lang === "fr" ? "Générations IA (mois)" : "AI Tailorings (mo)"}
+
+          <div className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-soft transition-shadow hover:shadow-card">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#6e6e73]">
+                {lang === "fr" ? "Générations IA (mois)" : "AI Tailorings (mo)"}
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <Sparkles className="h-4 w-4" />
+              </span>
             </div>
-            <div className="mt-1 text-2xl font-bold text-slate-900">
-              {usage.used.ai_tailorings_this_month} /{" "}
-              {usage.unlimited ? "∞" : usage.limits.ai_tailorings_per_month}
+            <div className="tabular-nums mt-2 text-2xl font-bold tracking-tight text-[#1d1d1f]">
+              {usage.used.ai_tailorings_this_month}{" "}
+              <span className="text-sm font-medium text-[#86868b]">
+                / {usage.unlimited ? "∞" : usage.limits.ai_tailorings_per_month}
+              </span>
             </div>
+            {!usage.unlimited && (
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#f5f5f7]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#0071e3] to-indigo-600 transition-all duration-500"
+                  style={{ width: `${aiQuotaPercent}%` }}
+                />
+              </div>
+            )}
           </div>
         </div>
 
         {notice && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-soft">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             {notice}
           </div>
         )}
         {error && (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 shadow-soft">
             {error}
           </div>
         )}
 
         {user.email_verified === false && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 shadow-soft">
             <span>
               {lang === "fr"
                 ? "Votre email n'est pas encore confirmé — vérifiez votre boîte mail (lien envoyé à l'inscription)."
@@ -714,7 +776,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={handleResendVerification}
-              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+              className="rounded-full border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100"
             >
               {lang === "fr" ? "Renvoyer le lien" : "Resend link"}
             </button>
@@ -722,7 +784,7 @@ export default function DashboardPage() {
         )}
 
         {/* Navigation Tabs */}
-        <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <div className="mt-7 inline-flex flex-wrap gap-1.5 rounded-2xl border border-black/[0.06] bg-white p-1.5 shadow-soft">
           {(
             [
               ["jobs", t("tabJobs")],
@@ -736,13 +798,32 @@ export default function DashboardPage() {
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[13px] font-semibold transition-all ${
                 tab === id
-                  ? "bg-slate-900 text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-100"
+                  ? "bg-[#1d1d1f] text-white shadow-sm"
+                  : "text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
               }`}
             >
-              {label}
+              {tabIcons[id]}
+              <span>{label}</span>
+              {id === "jobs" && jobs.length > 0 && (
+                <span
+                  className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    tab === id ? "bg-white/20 text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+                  }`}
+                >
+                  {jobs.length}
+                </span>
+              )}
+              {id === "applications" && apps.length > 0 && (
+                <span
+                  className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    tab === id ? "bg-white/20 text-white" : "bg-[#f5f5f7] text-[#6e6e73]"
+                  }`}
+                >
+                  {apps.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -751,22 +832,40 @@ export default function DashboardPage() {
         {tab === "jobs" && (
           <div className="mt-6 space-y-5">
             {showOnboarding && (
-              <div className="rounded-2xl border border-brand-200 bg-white p-5 shadow-sm">
-                <h2 className="text-sm font-bold text-slate-900">
-                  {lang === "fr" ? "Pour bien démarrer" : "Get started"}
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm">
+              <div className="rounded-3xl border border-[#0071e3]/20 bg-gradient-to-br from-white to-[#eef6ff]/50 p-6 shadow-soft">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold text-[#1d1d1f]">
+                    {lang === "fr" ? "Pour bien démarrer" : "Get started"}
+                  </h2>
+                  <span className="tabular-nums rounded-full bg-[#eef6ff] px-3 py-1 text-[11px] font-bold text-[#0071e3]">
+                    {completedOnboarding} / {onboardingSteps.length}
+                  </span>
+                </div>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.06]">
+                  <div
+                    className="h-full rounded-full bg-[#0071e3] transition-all duration-500"
+                    style={{ width: `${(completedOnboarding / onboardingSteps.length) * 100}%` }}
+                  />
+                </div>
+                <ul className="mt-4 grid gap-2.5 text-[13px] sm:grid-cols-3">
                   {onboardingSteps.map((step) => (
-                    <li key={step.fr} className="flex items-center gap-2">
+                    <li
+                      key={step.fr}
+                      className={`flex items-center gap-2.5 rounded-2xl border p-3 ${
+                        step.done
+                          ? "border-emerald-200/70 bg-emerald-50/50 text-[#6e6e73]"
+                          : "border-black/[0.06] bg-white text-[#1d1d1f]"
+                      }`}
+                    >
                       <span
                         aria-hidden="true"
-                        className={`flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-                          step.done ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          step.done ? "bg-emerald-500 text-white" : "bg-[#f5f5f7] text-[#86868b]"
                         }`}
                       >
                         {step.done ? "✓" : "•"}
                       </span>
-                      <span className={step.done ? "text-slate-400 line-through" : "text-slate-700"}>
+                      <span className={step.done ? "line-through" : "font-medium"}>
                         {lang === "fr" ? step.fr : step.en}
                       </span>
                     </li>
@@ -774,16 +873,20 @@ export default function DashboardPage() {
                 </ul>
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-white p-4 shadow-soft">
               <div className="flex flex-wrap items-center gap-3">
-                <input
-                  type="text"
-                  placeholder={t("searchPlaceholder")}
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  className="w-64 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none"
-                />
-                <label className="flex items-center gap-2 text-sm text-slate-600">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#86868b]" />
+                  <input
+                    type="text"
+                    placeholder={t("searchPlaceholder")}
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    className="w-64 rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] py-2 pl-9 pr-3 text-sm text-[#1d1d1f] transition-all focus:border-[#0071e3] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0071e3]/10"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-[13px] font-medium text-[#6e6e73]">
                   {t("minScore")}:
                   <input
                     type="number"
@@ -791,7 +894,7 @@ export default function DashboardPage() {
                     max={100}
                     value={minScore}
                     onChange={(e) => setMinScore(Number(e.target.value))}
-                    className="w-20 rounded-xl border border-slate-300 px-2.5 py-1.5 text-sm"
+                    className="tabular-nums w-20 rounded-xl border border-[#d2d2d7] bg-[#fbfbfd] px-2.5 py-1.5 text-sm text-[#1d1d1f] focus:border-[#0071e3] focus:bg-white focus:outline-none"
                   />
                 </label>
               </div>
@@ -800,16 +903,16 @@ export default function DashboardPage() {
                   type="button"
                   disabled={checkingFreshness}
                   onClick={handleCheckFreshness}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-full border border-black/[0.1] bg-white px-4 py-2 text-[13px] font-semibold text-[#1d1d1f] shadow-soft transition-colors hover:bg-[#f5f5f7] disabled:opacity-60"
                 >
-                  <ShieldCheck className="h-4 w-4" />
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   {checkingFreshness ? t("checkingFreshness") : t("freshnessBtn")}
                 </button>
                 <button
                   type="button"
                   disabled={discovering}
                   onClick={handleDiscover}
-                  className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#0071e3] px-5 py-2 text-[13px] font-semibold text-white shadow-glow transition-all hover:bg-[#0077ed] disabled:opacity-60"
                 >
                   <RefreshCw className={`h-4 w-4 ${discovering ? "animate-spin" : ""}`} />
                   {discovering ? t("discovering") : t("discoverBtn")}
@@ -818,56 +921,61 @@ export default function DashboardPage() {
             </div>
 
             {filteredJobs.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+              <div className="rounded-3xl border border-dashed border-black/[0.12] bg-white p-14 text-center text-sm text-[#6e6e73]">
                 {lang === "fr"
                   ? "Aucune offre pour le moment. Configurez votre Profil & CV puis lancez une veille."
                   : "No jobs yet. Set up your Profile & Resume, then run Job Discovery."}
               </div>
             ) : (
-              <div className="grid gap-4">
+              <div className="grid gap-3.5">
                 {filteredJobs.map((job) => (
                   <div
                     key={job.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:flex-row md:items-center"
+                    className="group flex flex-col justify-between gap-4 rounded-2xl border border-black/[0.06] bg-white p-5 shadow-soft transition-all hover:border-black/[0.14] hover:shadow-card md:flex-row md:items-center"
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${
+                          className={`tabular-nums rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
                             job.score >= 75
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
                               : job.score >= 55
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
+                              ? "border border-amber-200 bg-amber-50 text-amber-800"
+                              : "bg-[#f5f5f7] text-[#6e6e73]"
                           }`}
                         >
-                          {job.score}%
+                          {job.score}% match
                         </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                        <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#6e6e73]">
                           {job.source}
                         </span>
                         {job.type_contrat && (
-                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                          <span className="rounded-full bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#0071e3]">
                             {job.type_contrat}
                           </span>
                         )}
                         {job.is_new && (
-                          <span className="rounded-md bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700">
+                          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
                             NEW
                           </span>
                         )}
                       </div>
-                      <h3 className="text-base font-bold text-slate-900">{job.titre}</h3>
-                      <div className="text-sm text-slate-600">
-                        {job.entreprise || "Entreprise"} • {job.localisation || "France"}
-                        {job.date_publication ? ` • ${job.date_publication}` : ""}
+                      <h3 className="text-[16px] font-bold tracking-tight text-[#1d1d1f]">
+                        {job.titre}
+                      </h3>
+                      <div className="text-[13px] text-[#6e6e73]">
+                        <span className="font-medium text-[#1d1d1f]">
+                          {job.entreprise || "Entreprise"}
+                        </span>{" "}
+                        · {job.localisation || "France"}
+                        {job.date_publication ? ` · ${job.date_publication}` : ""}
                       </div>
                       {job.stack_detectee?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
                           {job.stack_detectee.slice(0, 8).map((s: string) => (
                             <span
                               key={s}
-                              className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                              className="rounded-lg border border-black/[0.05] bg-[#fbfbfd] px-2 py-0.5 text-[11px] font-medium text-[#6e6e73]"
                             >
                               {s}
                             </span>
@@ -876,11 +984,11 @@ export default function DashboardPage() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleOpenTailor(job)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0071e3] to-indigo-600 px-4 py-2 text-[12px] font-semibold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         {t("tailorBtn")}
@@ -888,7 +996,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={() => handleTrackJob(job, "saved")}
-                        className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-full border border-black/[0.1] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
                       >
                         {t("saveBtn")}
                       </button>
@@ -898,7 +1006,7 @@ export default function DashboardPage() {
                           target="_blank"
                           rel="noreferrer"
                           aria-label={lang === "fr" ? `Ouvrir l'offre : ${job.titre}` : `Open job: ${job.titre}`}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-3.5 py-2 text-[12px] font-semibold text-[#1d1d1f] transition-colors hover:bg-[#f5f5f7]"
                         >
                           {t("openOffer")}
                           <ExternalLink className="h-3.5 w-3.5" />
@@ -909,7 +1017,7 @@ export default function DashboardPage() {
                         disabled={deletingJobId === job.id}
                         onClick={() => handleDeleteJob(job)}
                         aria-label={lang === "fr" ? `Supprimer l'offre : ${job.titre}` : `Delete job: ${job.titre}`}
-                        className="inline-flex items-center rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        className="inline-flex items-center rounded-full border border-black/[0.08] bg-white p-2 text-[#86868b] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -924,7 +1032,7 @@ export default function DashboardPage() {
                   type="button"
                   disabled={loadingMoreJobs}
                   onClick={handleLoadMoreJobs}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+                  className="rounded-full border border-black/[0.1] bg-white px-5 py-2 text-sm font-semibold text-[#1d1d1f] shadow-soft hover:bg-[#f5f5f7] disabled:opacity-60"
                 >
                   {loadingMoreJobs
                     ? "..."
@@ -939,40 +1047,40 @@ export default function DashboardPage() {
 
         {/* TAB 2: APPLICATIONS TRACKER */}
         {tab === "applications" && (
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="mt-6 overflow-x-auto rounded-3xl border border-black/[0.06] bg-white shadow-soft">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="border-b border-black/[0.06] bg-[#fbfbfd] text-[11px] font-bold uppercase tracking-wider text-[#86868b]">
                 <tr>
-                  <th className="px-4 py-3">Poste</th>
-                  <th className="px-4 py-3">Entreprise</th>
-                  <th className="px-4 py-3">Canal</th>
-                  <th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3">Actions</th>
+                  <th className="px-5 py-3.5">Poste</th>
+                  <th className="px-5 py-3.5">Entreprise</th>
+                  <th className="px-5 py-3.5">Canal</th>
+                  <th className="px-5 py-3.5">Statut</th>
+                  <th className="px-5 py-3.5">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-black/[0.05]">
                 {apps.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-4 py-3 font-medium text-slate-900">
+                  <tr key={a.id} className="transition-colors hover:bg-[#fbfbfd]">
+                    <td className="px-5 py-3.5 font-semibold text-[#1d1d1f]">
                       {a.url ? (
-                        <a href={a.url} target="_blank" rel="noreferrer" className="hover:underline">
+                        <a href={a.url} target="_blank" rel="noreferrer" className="hover:text-[#0071e3] hover:underline">
                           {a.titre}
                         </a>
                       ) : (
                         a.titre
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{a.entreprise}</td>
-                    <td className="px-4 py-3">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium">
+                    <td className="px-5 py-3.5 text-[#6e6e73]">{a.entreprise}</td>
+                    <td className="px-5 py-3.5">
+                      <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1d1d1f]">
                         {a.channel}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <select
                         value={a.status}
                         onChange={(e) => handleUpdateAppStatus(a.id, e.target.value)}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium"
+                        className="rounded-full border border-[#d2d2d7] bg-white px-3 py-1 text-xs font-semibold text-[#1d1d1f] focus:border-[#0071e3] focus:outline-none"
                       >
                         <option value="saved">Saved</option>
                         <option value="queued">Queued</option>
@@ -982,12 +1090,12 @@ export default function DashboardPage() {
                         <option value="rejected">Rejected</option>
                       </select>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <button
                         type="button"
                         onClick={() => handleDeleteApp(a.id)}
                         aria-label={lang === "fr" ? `Supprimer la candidature : ${a.titre}` : `Delete application: ${a.titre}`}
-                        className="text-slate-400 hover:text-red-600"
+                        className="rounded-full p-1.5 text-[#86868b] transition-colors hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -996,7 +1104,7 @@ export default function DashboardPage() {
                 ))}
                 {apps.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={5} className="px-5 py-12 text-center text-[#6e6e73]">
                       {lang === "fr" ? "Aucune candidature suivie." : "No tracked applications yet."}
                     </td>
                   </tr>
@@ -1004,12 +1112,12 @@ export default function DashboardPage() {
               </tbody>
             </table>
             {apps.length < appsTotal && (
-              <div className="border-t border-slate-100 p-4 text-center">
+              <div className="border-t border-black/[0.05] p-4 text-center">
                 <button
                   type="button"
                   disabled={loadingMoreApps}
                   onClick={handleLoadMoreApps}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+                  className="rounded-full border border-black/[0.1] bg-white px-5 py-2 text-sm font-semibold text-[#1d1d1f] shadow-soft hover:bg-[#f5f5f7] disabled:opacity-60"
                 >
                   {loadingMoreApps
                     ? "..."
@@ -1637,17 +1745,23 @@ export default function DashboardPage() {
 
       {/* AI Tailor & Email Apply Modal */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1d1f]/45 p-4 backdrop-blur-sm">
+          <div className="animate-fade-up max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-black/[0.08] bg-white p-6 shadow-window sm:p-7">
+            <div className="flex items-start justify-between gap-4 border-b border-black/[0.06] pb-4">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">{selectedJob.titre}</h3>
-                <p className="text-sm text-slate-600">{selectedJob.entreprise}</p>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0071e3]">
+                  <Sparkles className="h-3 w-3" />
+                  AI Tailor & Apply
+                </span>
+                <h3 className="mt-2 text-lg font-bold tracking-tight text-[#1d1d1f]">
+                  {selectedJob.titre}
+                </h3>
+                <p className="text-[13px] font-medium text-[#6e6e73]">{selectedJob.entreprise}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedJob(null)}
-                className="rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
+                className="rounded-full bg-[#f5f5f7] px-3 py-1.5 text-xs font-semibold text-[#6e6e73] transition-colors hover:bg-[#e5e5ea] hover:text-[#1d1d1f]"
               >
                 ✕
               </button>
