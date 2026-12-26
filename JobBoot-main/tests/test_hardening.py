@@ -586,4 +586,5 @@ def test_alembic_heads():
         env={**os.environ, "DATABASE_URL": "sqlite:///./alembic_heads_test.db"},
     )
     assert r.returncode == 0, r.stderr
-    assert "0001" in r.stdout
+    assert "(head)" in r.stdout
+    assert len(r.stdout.strip().splitlines()) == 1

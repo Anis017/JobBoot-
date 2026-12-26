@@ -1,5 +1,7 @@
 """Dépendances, sérialiseurs et helpers partagés entre les routers."""
 
+import re
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import Request, Response
@@ -110,8 +112,62 @@ def serialize_profile(user: User, profile: CandidateProfile) -> dict[str, Any]:
         "salary_min": profile.salary_min,
         "ignore_non_alternance": profile.ignore_non_alternance,
         "daily_digest_enabled": bool(getattr(profile, "daily_digest_enabled", True)),
+        "instant_alerts_enabled": bool(getattr(profile, "instant_alerts_enabled", True)),
+        "alert_min_score": int(getattr(profile, "alert_min_score", 80) or 80),
+        "alert_webhook_url": getattr(profile, "alert_webhook_url", "") or "",
+        "telegram_chat_id": getattr(profile, "telegram_chat_id", "") or "",
         "custom_qa": profile.custom_qa or {},
     }
+
+
+def _parse_job_age_days(job: JobOfferRecord) -> int | None:
+    """Estime l'âge d'une offre en jours depuis date_publication ou created_at."""
+    now = datetime.now(timezone.utc)
+    raw = (job.date_publication or "").strip()
+    if raw:
+        iso_match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", raw)
+        if iso_match:
+            try:
+                dt = datetime(
+                    int(iso_match.group(1)),
+                    int(iso_match.group(2)),
+                    int(iso_match.group(3)),
+                    tzinfo=timezone.utc,
+                )
+                return max(0, (now - dt).days)
+            except ValueError:
+                pass
+        low = raw.lower()
+        if any(tok in low for tok in ("aujourd", "today", "just now", "à l'instant", "heure", "hour")):
+            return 0
+        if any(tok in low for tok in ("hier", "yesterday")):
+            return 1
+        days_match = re.search(r"(\d+)\s*(?:j|jour|jours|d|day|days)\b", low)
+        if days_match:
+            return int(days_match.group(1))
+        weeks_match = re.search(r"(\d+)\s*(?:sem|semaine|semaines|w|week|weeks)\b", low)
+        if weeks_match:
+            return int(weeks_match.group(1)) * 7
+        months_match = re.search(r"(\d+)\s*(?:mois|mo|month|months)\b", low)
+        if months_match:
+            return int(months_match.group(1)) * 30
+
+    if job.created_at is not None:
+        created = job.created_at if job.created_at.tzinfo else job.created_at.replace(tzinfo=timezone.utc)
+        return max(0, (now - created).days)
+    return None
+
+
+def compute_ghost_risk(job: JobOfferRecord) -> dict[str, Any]:
+    """Calcule un indicateur de fraîcheur / risque d'offre fantôme."""
+    if bool(getattr(job, "is_closed", False)):
+        return {"level": "closed", "age_days": _parse_job_age_days(job)}
+    age_days = _parse_job_age_days(job)
+    if age_days is not None and age_days >= 35:
+        return {"level": "ghost", "age_days": age_days}
+    if age_days is not None and age_days >= 14:
+        return {"level": "aging", "age_days": age_days}
+    return {"level": "fresh", "age_days": age_days}
 
 
 def serialize_job(job: JobOfferRecord) -> dict[str, Any]:
@@ -134,6 +190,7 @@ def serialize_job(job: JobOfferRecord) -> dict[str, Any]:
         "score_breakdown": job.score_breakdown or {},
         "is_new": job.is_new,
         "is_closed": bool(getattr(job, "is_closed", False)),
+        "ghost_risk": compute_ghost_risk(job),
         "created_at": job.created_at.isoformat(),
     }
 

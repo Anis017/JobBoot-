@@ -64,6 +64,10 @@ export interface CandidateProfile {
   salary_min: number;
   ignore_non_alternance: boolean;
   daily_digest_enabled?: boolean;
+  instant_alerts_enabled?: boolean;
+  alert_min_score?: number;
+  alert_webhook_url?: string;
+  telegram_chat_id?: string;
   custom_qa: Record<string, unknown>;
 }
 
@@ -86,6 +90,10 @@ export interface JobOffer {
   score_breakdown: Record<string, unknown>;
   is_new: boolean;
   is_closed: boolean;
+  ghost_risk?: {
+    level: "fresh" | "aging" | "ghost" | "closed";
+    age_days: number | null;
+  };
   created_at: string;
 }
 

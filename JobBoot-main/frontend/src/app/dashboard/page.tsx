@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Bell,
   Briefcase,
   CheckCircle2,
   Copy,
@@ -82,6 +83,7 @@ export default function DashboardPage() {
   const [mfaDisableCode, setMfaDisableCode] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
+  const [testingAlert, setTestingAlert] = useState(false);
 
   // AI Tailor Modal state
   const [selectedJob, setSelectedJob] = useState<JobOffer | null>(null);
@@ -631,6 +633,22 @@ export default function DashboardPage() {
     }
   };
 
+  const handleTestAlert = async () => {
+    setTestingAlert(true);
+    try {
+      await apiFetch("/api/profile/test-alert", { method: "POST" });
+      showNotice(
+        lang === "fr"
+          ? "Alerte de test envoyée ! Vérifiez votre Discord / Slack / Telegram."
+          : "Test alert sent! Check your Discord / Slack / Telegram."
+      );
+    } catch (err) {
+      showError(err);
+    } finally {
+      setTestingAlert(false);
+    }
+  };
+
   if (loading || !user || !profile) {
     return (
       <div className="min-h-screen bg-[#f5f5f7]">
@@ -957,6 +975,29 @@ export default function DashboardPage() {
                         {job.is_new && (
                           <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
                             NEW
+                          </span>
+                        )}
+                        {job.ghost_risk && job.ghost_risk.level !== "closed" && (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              job.ghost_risk.level === "fresh"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : job.ghost_risk.level === "aging"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {job.ghost_risk.level === "fresh"
+                              ? lang === "fr"
+                                ? "Fraîche"
+                                : "Fresh"
+                              : job.ghost_risk.level === "aging"
+                              ? lang === "fr"
+                                ? `Ancienne (${job.ghost_risk.age_days ?? 14}j+)`
+                                : `Aging (${job.ghost_risk.age_days ?? 14}d+)`
+                              : lang === "fr"
+                              ? `Risque fantôme (${job.ghost_risk.age_days ?? 35}j+)`
+                              : `Ghost risk (${job.ghost_risk.age_days ?? 35}d+)`}
                           </span>
                         )}
                       </div>
@@ -1300,6 +1341,87 @@ export default function DashboardPage() {
                   ? "Veille quotidienne automatique + digest email des nouvelles offres"
                   : "Automatic daily discovery + email digest of new jobs"}
               </label>
+
+              {/* Instant Signal Radar */}
+              <div className="rounded-2xl border border-[#0071e3]/20 bg-[#eef6ff]/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Bell className="h-4 w-4 text-[#0071e3]" />
+                    <span className="text-sm font-bold text-[#1d1d1f]">
+                      {lang === "fr"
+                        ? "Signal Radar (Alertes instantanées Premiers-20)"
+                        : "Signal Radar (First-20 Instant Alerts)"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={testingAlert}
+                    onClick={handleTestAlert}
+                    className="rounded-full border border-[#0071e3]/30 bg-white px-3 py-1 text-xs font-semibold text-[#0071e3] transition-colors hover:bg-[#eef6ff] disabled:opacity-50"
+                  >
+                    {testingAlert ? "..." : lang === "fr" ? "Tester l'alerte" : "Test alert"}
+                  </button>
+                </div>
+
+                <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(profile.instant_alerts_enabled ?? true)}
+                    onChange={(e) =>
+                      setProfile({ ...profile, instant_alerts_enabled: e.target.checked })
+                    }
+                  />
+                  {lang === "fr"
+                    ? "Notifier immédiatement dès qu'une offre dépasse le score cible"
+                    : "Notify immediately when a new job exceeds target score"}
+                </label>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-xs font-medium text-slate-600">
+                      {lang === "fr" ? "Score min alerte (%)" : "Alert min score (%)"}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={profile.alert_min_score ?? 80}
+                      onChange={(e) =>
+                        setProfile({ ...profile, alert_min_score: Number(e.target.value) })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-medium text-slate-600">
+                      Webhook Discord / Slack (https://...)
+                    </label>
+                    <input
+                      type="url"
+                      placeholder="https://discord.com/api/webhooks/..."
+                      value={profile.alert_webhook_url || ""}
+                      onChange={(e) =>
+                        setProfile({ ...profile, alert_webhook_url: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <label className="text-xs font-medium text-slate-600">
+                      Telegram Chat ID ({lang === "fr" ? "optionnel" : "optional"})
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="123456789"
+                      value={profile.telegram_chat_id || ""}
+                      onChange={(e) =>
+                        setProfile({ ...profile, telegram_chat_id: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
 
               <button
                 type="submit"

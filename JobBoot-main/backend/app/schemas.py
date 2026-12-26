@@ -114,7 +114,21 @@ class ProfileUpdateRequest(BaseModel):
     salary_min: int | None = Field(default=None, ge=0)
     ignore_non_alternance: bool | None = None
     daily_digest_enabled: bool | None = None
+    instant_alerts_enabled: bool | None = None
+    alert_min_score: int | None = Field(default=None, ge=0, le=100)
+    alert_webhook_url: str | None = Field(default=None, max_length=512)
+    telegram_chat_id: str | None = Field(default=None, max_length=64)
     custom_qa: dict[str, Any] | None = None
+
+    @field_validator("alert_webhook_url")
+    @classmethod
+    def _validate_webhook_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if cleaned and not cleaned.startswith("https://"):
+            raise ValueError("Webhook URL must start with https://")
+        return cleaned
 
 
 class DiscoverRequest(BaseModel):

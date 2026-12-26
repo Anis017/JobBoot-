@@ -65,6 +65,10 @@ def init_db(target_engine=None) -> None:
         ("users", "mfa_last_counter", "INTEGER NOT NULL DEFAULT 0"),
         ("users", "mfa_backup_code_hashes", "JSON"),
         ("candidate_profiles", "daily_digest_enabled", "BOOLEAN NOT NULL DEFAULT TRUE"),
+        ("candidate_profiles", "instant_alerts_enabled", "BOOLEAN NOT NULL DEFAULT TRUE"),
+        ("candidate_profiles", "alert_min_score", "INTEGER NOT NULL DEFAULT 80"),
+        ("candidate_profiles", "alert_webhook_url", "VARCHAR(512) NOT NULL DEFAULT ''"),
+        ("candidate_profiles", "telegram_chat_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ]
     for table, column, ddl in _MISSING_COLUMNS:
         if not inspector.has_table(table):

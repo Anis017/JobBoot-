@@ -110,3 +110,36 @@ async def import_context_json(
     db.commit()
     db.refresh(profile)
     return serialize_profile(user, profile)
+
+
+@router.post("/test-alert")
+def test_instant_alert(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Envoie une alerte de test sur le webhook / Telegram configuré."""
+    from app.services.alert_service import send_telegram_alert, send_webhook_alert
+
+    profile = get_or_create_profile(db, user)
+    webhook_url = (getattr(profile, "alert_webhook_url", "") or "").strip()
+    chat_id = (getattr(profile, "telegram_chat_id", "") or "").strip()
+
+    if not webhook_url and not chat_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Configure a Discord/Slack webhook URL or Telegram Chat ID first.",
+        )
+
+    lang = getattr(user, "preferred_lang", "fr") or "fr"
+    msg = (
+        "⚡ **JobBoot Signal Radar** — Alerte de test réussie ! Vos offres à fort match arriveront ici en temps réel."
+        if lang == "fr"
+        else "⚡ **JobBoot Signal Radar** — Test alert succeeded! Your high-match jobs will arrive here in real time."
+    )
+    webhook_ok = send_webhook_alert(webhook_url, msg) if webhook_url else False
+    telegram_ok = send_telegram_alert(chat_id, msg) if chat_id else False
+
+    if not webhook_ok and not telegram_ok:
+        raise HTTPException(status_code=502, detail="Alert delivery failed (check webhook URL or Telegram token).")
+
+    return {"ok": True, "webhook": webhook_ok, "telegram": telegram_ok}

@@ -153,6 +153,12 @@ def scheduled_discovery_all_task(max_queries: int = 3) -> dict:
                     record_audit(db, user.id, "digest_sent", "celery-beat")
                 except Exception:
                     pass
+                try:
+                    from app.services.alert_service import send_instant_job_alerts
+
+                    send_instant_job_alerts(user, profile, list(new_jobs))
+                except Exception:
+                    pass
         except Exception:
             try:
                 db.rollback()

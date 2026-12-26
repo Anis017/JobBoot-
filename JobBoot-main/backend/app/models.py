@@ -94,6 +94,10 @@ class CandidateProfile(Base):
     salary_min: Mapped[int] = mapped_column(Integer, default=0)
     ignore_non_alternance: Mapped[bool] = mapped_column(Boolean, default=True)
     daily_digest_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    instant_alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    alert_min_score: Mapped[int] = mapped_column(Integer, default=80)
+    alert_webhook_url: Mapped[str] = mapped_column(String(512), default="")
+    telegram_chat_id: Mapped[str] = mapped_column(String(64), default="")
     custom_qa: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
