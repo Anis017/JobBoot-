@@ -22,6 +22,10 @@ import {
   Trash2,
   User,
 } from "lucide-react";
+import { ApplicationsTab } from "@/components/dashboard/ApplicationsTab";
+import { AdminTab } from "@/components/dashboard/AdminTab";
+import { BillingTab } from "@/components/dashboard/BillingTab";
+import { TailorModal } from "@/components/dashboard/TailorModal";
 import { Navbar } from "@/components/Navbar";
 import { API_URL, apiFetch } from "@/lib/api";
 import { useLang } from "@/lib/i18n";
@@ -84,6 +88,9 @@ export default function DashboardPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [testingAlert, setTestingAlert] = useState(false);
+  const [jobQuickFilter, setJobQuickFilter] = useState<"all" | "top" | "fresh" | "no_ghost">("all");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // AI Tailor Modal state
   const [selectedJob, setSelectedJob] = useState<JobOffer | null>(null);
@@ -156,6 +163,10 @@ export default function DashboardPage() {
       if (tabParam && ["jobs", "applications", "profile", "billing", "admin"].includes(tabParam)) {
         setTab(tabParam);
       }
+      const cycleParam = params.get("cycle");
+      if (cycleParam === "annual" || cycleParam === "monthly") {
+        setBillingCycle(cycleParam);
+      }
     }
     loadAll();
   }, [loadAll]);
@@ -190,7 +201,19 @@ export default function DashboardPage() {
     return () => clearTimeout(timer);
   }, [searchText, minScore, jobsQueryString]);
 
-  const filteredJobs = jobs;
+  const filteredJobs = jobs.filter((j) => {
+    if (jobQuickFilter === "top") return j.score >= 80;
+    if (jobQuickFilter === "fresh") return j.ghost_risk?.level === "fresh";
+    if (jobQuickFilter === "no_ghost") return j.ghost_risk?.level !== "ghost" && j.ghost_risk?.level !== "closed";
+    return true;
+  });
+
+  const copyText = (key: string, text: string) => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => undefined);
+    setCopiedField(key);
+    window.setTimeout(() => setCopiedField((prev) => (prev === key ? null : prev)), 1800);
+  };
 
   const showNotice = (msg: string) => {
     setError("");
@@ -459,19 +482,19 @@ export default function DashboardPage() {
     }
   };
 
-  const handleCheckout = async (plan: "pro" | "turbo") => {
+  const handleCheckout = async (plan: "pro" | "turbo", cycle: "monthly" | "annual" = billingCycle) => {
     try {
       const res = await apiFetch<CheckoutResponse>("/api/billing/checkout", {
         method: "POST",
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, billing_cycle: cycle }),
       });
       if (res.mode === "dev_test") {
         await apiFetch("/api/billing/dev-activate", {
           method: "POST",
-          body: JSON.stringify({ plan }),
+          body: JSON.stringify({ plan, billing_cycle: cycle }),
         });
         await loadAll();
-        showNotice(`Dev checkout activated: ${plan.toUpperCase()}`);
+        showNotice(`Dev checkout activated: ${plan.toUpperCase()} (${cycle})`);
       } else if (res.url) {
         window.location.href = res.url;
       }
@@ -850,7 +873,7 @@ export default function DashboardPage() {
         {tab === "jobs" && (
           <div className="mt-6 space-y-5">
             {showOnboarding && (
-              <div className="rounded-3xl border border-[#0071e3]/20 bg-gradient-to-br from-white to-[#eef6ff]/50 p-6 shadow-soft">
+              <div className="rounded-3xl border border-[#0071e3]/20 bg-gradient-to-br from-white to-[#eef6ff]/50 p-6 shadow-soft dark:from-zinc-900 dark:to-[#0071e3]/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold text-[#1d1d1f]">
                     {lang === "fr" ? "Pour bien démarrer" : "Get started"}
@@ -936,6 +959,31 @@ export default function DashboardPage() {
                   {discovering ? t("discovering") : t("discoverBtn")}
                 </button>
               </div>
+            </div>
+
+            {/* Quick Signal & Ghost Filter Pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  ["all", lang === "fr" ? "Toutes" : "All"],
+                  ["top", lang === "fr" ? "🔥 Top Match (80%+)" : "🔥 Top Match (80%+)"],
+                  ["fresh", lang === "fr" ? "⚡ Fraîches uniquement" : "⚡ Fresh only"],
+                  ["no_ghost", lang === "fr" ? "🛡️ Masquer les fantômes" : "🛡️ Hide ghost jobs"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setJobQuickFilter(id)}
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-all ${
+                    jobQuickFilter === id
+                      ? "bg-[#1d1d1f] text-white shadow-sm dark:bg-white dark:text-[#1d1d1f]"
+                      : "border border-black/[0.08] bg-white text-[#6e6e73] hover:text-[#1d1d1f] dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             {filteredJobs.length === 0 ? (
@@ -1088,87 +1136,15 @@ export default function DashboardPage() {
 
         {/* TAB 2: APPLICATIONS TRACKER */}
         {tab === "applications" && (
-          <div className="mt-6 overflow-x-auto rounded-3xl border border-black/[0.06] bg-white shadow-soft">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-black/[0.06] bg-[#fbfbfd] text-[11px] font-bold uppercase tracking-wider text-[#86868b]">
-                <tr>
-                  <th className="px-5 py-3.5">Poste</th>
-                  <th className="px-5 py-3.5">Entreprise</th>
-                  <th className="px-5 py-3.5">Canal</th>
-                  <th className="px-5 py-3.5">Statut</th>
-                  <th className="px-5 py-3.5">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/[0.05]">
-                {apps.map((a) => (
-                  <tr key={a.id} className="transition-colors hover:bg-[#fbfbfd]">
-                    <td className="px-5 py-3.5 font-semibold text-[#1d1d1f]">
-                      {a.url ? (
-                        <a href={a.url} target="_blank" rel="noreferrer" className="hover:text-[#0071e3] hover:underline">
-                          {a.titre}
-                        </a>
-                      ) : (
-                        a.titre
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-[#6e6e73]">{a.entreprise}</td>
-                    <td className="px-5 py-3.5">
-                      <span className="rounded-full bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1d1d1f]">
-                        {a.channel}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <select
-                        value={a.status}
-                        onChange={(e) => handleUpdateAppStatus(a.id, e.target.value)}
-                        className="rounded-full border border-[#d2d2d7] bg-white px-3 py-1 text-xs font-semibold text-[#1d1d1f] focus:border-[#0071e3] focus:outline-none"
-                      >
-                        <option value="saved">Saved</option>
-                        <option value="queued">Queued</option>
-                        <option value="applied">Applied</option>
-                        <option value="interview">Interview</option>
-                        <option value="offer">Offer</option>
-                        <option value="rejected">Rejected</option>
-                      </select>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteApp(a.id)}
-                        aria-label={lang === "fr" ? `Supprimer la candidature : ${a.titre}` : `Delete application: ${a.titre}`}
-                        className="rounded-full p-1.5 text-[#86868b] transition-colors hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {apps.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center text-[#6e6e73]">
-                      {lang === "fr" ? "Aucune candidature suivie." : "No tracked applications yet."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            {apps.length < appsTotal && (
-              <div className="border-t border-black/[0.05] p-4 text-center">
-                <button
-                  type="button"
-                  disabled={loadingMoreApps}
-                  onClick={handleLoadMoreApps}
-                  className="rounded-full border border-black/[0.1] bg-white px-5 py-2 text-sm font-semibold text-[#1d1d1f] shadow-soft hover:bg-[#f5f5f7] disabled:opacity-60"
-                >
-                  {loadingMoreApps
-                    ? "..."
-                    : lang === "fr"
-                      ? `Afficher plus (${apps.length}/${appsTotal})`
-                      : `Load more (${apps.length}/${appsTotal})`}
-                </button>
-              </div>
-            )}
-          </div>
+          <ApplicationsTab
+            lang={lang}
+            apps={apps}
+            appsTotal={appsTotal}
+            loadingMoreApps={loadingMoreApps}
+            onUpdateStatus={handleUpdateAppStatus}
+            onDelete={handleDeleteApp}
+            onLoadMore={handleLoadMoreApps}
+          />
         )}
 
         {/* TAB 3: PROFILE & CV */}
@@ -1343,7 +1319,7 @@ export default function DashboardPage() {
               </label>
 
               {/* Instant Signal Radar */}
-              <div className="rounded-2xl border border-[#0071e3]/20 bg-[#eef6ff]/40 p-4">
+              <div className="rounded-2xl border border-[#0071e3]/20 bg-[#eef6ff]/40 p-4 dark:bg-[#0071e3]/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Bell className="h-4 w-4 text-[#0071e3]" />
@@ -1635,404 +1611,57 @@ export default function DashboardPage() {
 
         {/* TAB 4: BILLING & CHROME EXTENSION */}
         {tab === "billing" && (
-          <>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">
-                {lang === "fr" ? "Votre abonnement" : "Your Subscription"}
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                {user.is_owner
-                  ? t("ownerBadge")
-                  : `${t("currentPlan")}: ${user.plan.toUpperCase()}`}
-              </p>
-
-              {!user.is_owner && (
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleCheckout("pro")}
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"
-                  >
-                    <Rocket className="h-4 w-4" />
-                    Pro (19€/mo)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCheckout("turbo")}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    Turbo (39€/mo)
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-bold text-slate-900">{t("extKeyLabel")}</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {lang === "fr"
-                  ? "Collez cette clé dans l'extension Chrome (`extension/`) pour pré-remplir Lever, Greenhouse, Ashby, WTTJ et LinkedIn."
-                  : "Paste this key into the Chrome Extension (`extension/`) to autofill Lever, Greenhouse, Ashby, WTTJ, and LinkedIn."}
-              </p>
-              <div className="mt-4 flex items-center gap-2">
-                <code className="flex-1 overflow-x-auto rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-800">
-                  {freshExtKey || user.extension_api_key_hint || user.extension_api_key || "••••••••"}
-                </code>
-                <button
-                  type="button"
-                  disabled={!freshExtKey}
-                  aria-label={lang === "fr" ? "Copier la clé API" : "Copy API key"}
-                  onClick={() => {
-                    navigator.clipboard.writeText(freshExtKey);
-                    showNotice("API Key copied!");
-                  }}
-                  className="rounded-xl border border-slate-300 p-2 hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <Copy className="h-4 w-4" />
-                </button>
-              </div>
-              {!freshExtKey && (
-                <p className="mt-2 text-xs text-slate-500">
-                  {lang === "fr"
-                    ? "Pour des raisons de sécurité, la clé n'est affichée qu'une seule fois, juste après régénération. Régénérez-la pour l'obtenir."
-                    : "For security, the key is shown only once, right after rotation. Regenerate it to get a copy."}
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={handleRotateKey}
-                className="mt-3 text-xs font-semibold text-brand-600 hover:underline"
-              >
-                {t("rotateKey")}
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-red-700">
-              {lang === "fr" ? "Zone sensible" : "Danger zone"}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {lang === "fr"
-                ? "Supprimez définitivement votre compte, votre CV et toutes vos données."
-                : "Permanently delete your account, your CV and all your data."}
-            </p>
-            {!showDeleteConfirm ? (
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(true)}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-              >
-                <Trash2 className="h-4 w-4" />
-                {lang === "fr" ? "Supprimer mon compte" : "Delete my account"}
-              </button>
-            ) : (
-              <div className="mt-4 space-y-2">
-                <p className="text-sm text-red-700">
-                  {lang === "fr"
-                    ? "Cette action est irréversible. Confirmez avec votre mot de passe :"
-                    : "This cannot be undone. Confirm with your password:"}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    aria-label={lang === "fr" ? "Mot de passe de confirmation" : "Confirmation password"}
-                    placeholder={lang === "fr" ? "Votre mot de passe" : "Your password"}
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    className="rounded-xl border border-red-300 px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleDeleteAccount}
-                    disabled={!deletePassword}
-                    className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                  >
-                    {lang === "fr" ? "Confirmer la suppression" : "Confirm deletion"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDeleteConfirm(false);
-                      setDeletePassword("");
-                    }}
-                    className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                  >
-                    {lang === "fr" ? "Annuler" : "Cancel"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          </>
+          <BillingTab
+            lang={lang}
+            t={t}
+            user={user}
+            billingCycle={billingCycle}
+            onChangeBillingCycle={setBillingCycle}
+            onCheckout={handleCheckout}
+            freshExtKey={freshExtKey}
+            onRotateKey={handleRotateKey}
+            onShowNotice={showNotice}
+            showDeleteConfirm={showDeleteConfirm}
+            setShowDeleteConfirm={setShowDeleteConfirm}
+            deletePassword={deletePassword}
+            setDeletePassword={setDeletePassword}
+            onDeleteAccount={handleDeleteAccount}
+          />
         )}
 
         {/* TAB 5: OWNER ADMIN */}
         {tab === "admin" && user.is_owner && adminData && (
-          <div className="mt-6 space-y-5">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs text-slate-500">Total Users</div>
-                <div className="text-2xl font-bold">{adminData.total_users}</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs text-slate-500">Estimated MRR</div>
-                <div className="text-2xl font-bold">{adminData.estimated_mrr_eur}€</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs text-slate-500">Jobs Tracked</div>
-                <div className="text-2xl font-bold">{adminData.total_jobs_tracked}</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="text-xs text-slate-500">Applications Logged</div>
-                <div className="text-2xl font-bold">{adminData.total_applications}</div>
-              </div>
-            </div>
-
-            {analytics && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="text-sm font-bold text-slate-900">Analytics (30 j)</div>
-                <div className="mt-2 grid gap-3 text-sm text-slate-600 sm:grid-cols-3">
-                  <div>
-                    {lang === "fr" ? "Inscriptions (7 j / 30 j)" : "Signups (7d / 30d)"}:{" "}
-                    <strong className="text-slate-900">
-                      {analytics.signups.last_7d} / {analytics.signups.last_30d}
-                    </strong>
-                  </div>
-                  <div>
-                    {lang === "fr" ? "Emails vérifiés · 2FA" : "Verified emails · MFA"}:{" "}
-                    <strong className="text-slate-900">
-                      {analytics.email_verified_users} · {analytics.mfa_users}
-                    </strong>
-                  </div>
-                  <div>
-                    Scrapes / Tailor / Apps:{" "}
-                    <strong className="text-slate-900">
-                      {analytics.activation_30d.scrape_started} / {analytics.activation_30d.tailor_generated} /{" "}
-                      {analytics.activation_30d.application_created}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Plan</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Set Plan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {adminData.users.map((u) => (
-                    <tr key={u.id}>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold">{u.full_name || "—"}</div>
-                        <div className="text-xs text-slate-500">{u.email}</div>
-                      </td>
-                      <td className="px-4 py-3 font-semibold">{u.plan}</td>
-                      <td className="px-4 py-3 text-xs">{u.subscription_status}</td>
-                      <td className="px-4 py-3">
-                        <select
-                          value={u.plan}
-                          onChange={async (e) => {
-                            await apiFetch(`/api/admin/users/${u.id}/plan`, {
-                              method: "PATCH",
-                              body: JSON.stringify({ plan: e.target.value }),
-                            });
-                            await loadAll();
-                          }}
-                          className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                        >
-                          <option value="free">free</option>
-                          <option value="pro">pro</option>
-                          <option value="turbo">turbo</option>
-                          <option value="owner">owner</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <AdminTab
+            lang={lang}
+            adminData={adminData}
+            analytics={analytics}
+            onRefresh={loadAll}
+          />
         )}
       </div>
 
       {/* AI Tailor & Email Apply Modal */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1d1d1f]/45 p-4 backdrop-blur-sm">
-          <div className="animate-fade-up max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-black/[0.08] bg-white p-6 shadow-window sm:p-7">
-            <div className="flex items-start justify-between gap-4 border-b border-black/[0.06] pb-4">
-              <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#eef6ff] px-2.5 py-0.5 text-[11px] font-bold text-[#0071e3]">
-                  <Sparkles className="h-3 w-3" />
-                  AI Tailor & Apply
-                </span>
-                <h3 className="mt-2 text-lg font-bold tracking-tight text-[#1d1d1f]">
-                  {selectedJob.titre}
-                </h3>
-                <p className="text-[13px] font-medium text-[#6e6e73]">{selectedJob.entreprise}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedJob(null)}
-                className="rounded-full bg-[#f5f5f7] px-3 py-1.5 text-xs font-semibold text-[#6e6e73] transition-colors hover:bg-[#e5e5ea] hover:text-[#1d1d1f]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="mt-4">
-              <label className="block text-xs font-semibold text-slate-600">
-                {lang === "fr"
-                  ? "Questions du formulaire ATS (1 par ligne)"
-                  : "ATS Screening Questions (1 per line)"}
-              </label>
-              <textarea
-                rows={3}
-                value={tailorQuestions}
-                onChange={(e) => setTailorQuestions(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"
-              />
-              <div className="mt-3 flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  disabled={tailoring}
-                  onClick={handleRunTailor}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0071e3] px-5 py-2 text-sm font-medium text-white hover:bg-[#0077ed] disabled:opacity-60"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {tailoring ? "..." : t("tailorBtn")}
-                </button>
-                <button
-                  type="button"
-                  disabled={downloadingCv}
-                  onClick={handleDownloadTailoredCv}
-                  className="inline-flex items-center gap-2 rounded-full border border-[#1d1d1f] bg-white px-5 py-2 text-sm font-medium text-[#1d1d1f] hover:bg-[#f5f5f7] disabled:opacity-60"
-                >
-                  {downloadingCv
-                    ? "..."
-                    : lang === "fr"
-                    ? "Télécharger CV adapté (PDF)"
-                    : "Download Tailored CV (PDF)"}
-                </button>
-              </div>
-            </div>
-
-            {tailorResult && (
-              <div className="mt-5 space-y-4 border-t border-black/[0.08] pt-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-[#0071e3]">
-                    {tailorResult.provider}
-                  </span>
-                </div>
-
-                {tailorResult.match_summary && (
-                  <div className="rounded-xl bg-[#f5f5f7] p-3 text-xs leading-relaxed text-[#1d1d1f]">
-                    <div className="font-semibold text-[#6e6e73]">{t("matchSummaryLabel")}</div>
-                    <p className="mt-1">{tailorResult.match_summary}</p>
-                  </div>
-                )}
-
-                {(tailorResult.missing_keywords || []).length > 0 && (
-                  <div>
-                    <div className="text-xs font-semibold text-[#6e6e73]">
-                      {t("missingKeywordsLabel")}
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {tailorResult.missing_keywords.map((kw: string) => (
-                        <span
-                          key={kw}
-                          className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800"
-                        >
-                          + {kw}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {(tailorResult.cv_highlights || []).length > 0 && (
-                  <div className="rounded-xl border border-black/[0.06] bg-white p-3 text-xs">
-                    <div className="font-semibold text-[#6e6e73]">{t("cvHighlightsLabel")}</div>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#1d1d1f]">
-                      {tailorResult.cv_highlights.map((h: string) => (
-                        <li key={h}>{h}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#6e6e73]">
-                    Lettre / Message
-                  </label>
-                  <textarea
-                    rows={7}
-                    value={tailorResult.cover_letter}
-                    onChange={(e) =>
-                      setTailorResult({ ...tailorResult, cover_letter: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#d2d2d7] p-3 text-sm text-[#1d1d1f] focus:border-[#0071e3] focus:outline-none"
-                  />
-                </div>
-
-                {(tailorResult.interview_questions || []).length > 0 && (
-                  <div className="rounded-xl bg-[#f5f5f7] p-3 text-xs">
-                    <div className="font-semibold text-[#6e6e73]">{t("interviewPrepLabel")}</div>
-                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#1d1d1f]">
-                      {tailorResult.interview_questions.map((q: string) => (
-                        <li key={q}>{q}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {Object.keys(tailorResult.screening_answers || {}).length > 0 && (
-                  <div className="space-y-2 rounded-xl bg-[#f5f5f7] p-3 text-xs">
-                    {Object.entries(tailorResult.screening_answers).map(([q, ans]) => (
-                      <div key={q}>
-                        <div className="font-semibold text-[#1d1d1f]">{q}</div>
-                        <div className="text-[#6e6e73]">{String(ans)}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-5 border-t border-slate-200 pt-4">
-              <label className="block text-xs font-semibold text-slate-600">
-                {t("emailApplyBtn")} (SMTP / Dry-Run)
-              </label>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                <input
-                  type="email"
-                  placeholder="recrutement@entreprise.fr"
-                  value={emailTo}
-                  onChange={(e) => setEmailTo(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  disabled={emailSending || !emailTo.trim()}
-                  onClick={handleEmailApply}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  <Mail className="h-4 w-4" />
-                  {emailSending ? "..." : t("emailApplyBtn")}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TailorModal
+          lang={lang}
+          t={t}
+          job={selectedJob}
+          onClose={() => setSelectedJob(null)}
+          tailorQuestions={tailorQuestions}
+          setTailorQuestions={setTailorQuestions}
+          tailorResult={tailorResult}
+          setTailorResult={setTailorResult}
+          tailoring={tailoring}
+          onRunTailor={handleRunTailor}
+          downloadingCv={downloadingCv}
+          onDownloadTailoredCv={handleDownloadTailoredCv}
+          emailTo={emailTo}
+          setEmailTo={setEmailTo}
+          emailSending={emailSending}
+          onEmailApply={handleEmailApply}
+          copiedField={copiedField}
+          onCopyText={copyText}
+        />
       )}
     </div>
   );

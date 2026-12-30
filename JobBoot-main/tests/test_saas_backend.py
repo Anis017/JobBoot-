@@ -497,6 +497,50 @@ def test_billing_checkout_and_portal_endpoints_do_not_500(client: TestClient):
     assert r_portal_user.status_code == 400, r_portal_user.text
 
 
+def test_annual_billing_cycle_and_turbo_fair_use(client: TestClient, monkeypatch):
+    """Vérifie le support billing_cycle annual/monthly, la résolution de price_id et les plafonds fair-use Turbo."""
+    from app.services import billing_service
+    from app.settings import PLAN_CONFIGS, get_settings
+
+    user_auth = _register(client, "annual@example.com", full_name="Annual User")
+    headers = {"Authorization": f"Bearer {user_auth['access_token']}"}
+
+    r_annual = client.post(
+        "/api/billing/checkout",
+        headers=headers,
+        json={"plan": "pro", "billing_cycle": "annual"},
+    )
+    assert r_annual.status_code == 200, r_annual.text
+    body = r_annual.json()
+    assert body["mode"] == "dev_test"
+    assert body["billing_cycle"] == "annual"
+    assert "cycle=annual" in body["url"]
+
+    r_invalid = client.post(
+        "/api/billing/checkout",
+        headers=headers,
+        json={"plan": "pro", "billing_cycle": "weekly"},
+    )
+    assert r_invalid.status_code == 422
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "stripe_price_pro", "price_pro_monthly")
+    monkeypatch.setattr(settings, "stripe_price_turbo", "price_turbo_monthly")
+    monkeypatch.setattr(settings, "stripe_price_pro_annual", "price_pro_annual")
+    monkeypatch.setattr(settings, "stripe_price_turbo_annual", "price_turbo_annual")
+
+    assert billing_service._price_id_for_plan("pro", "monthly") == "price_pro_monthly"
+    assert billing_service._price_id_for_plan("pro", "annual") == "price_pro_annual"
+    assert billing_service._price_id_for_plan("turbo", "annual") == "price_turbo_annual"
+    assert billing_service._plan_for_price_id("price_pro_annual") == "pro"
+    assert billing_service._plan_for_price_id("price_turbo_annual") == "turbo"
+
+    # Fair-use caps protect unit economics on Turbo
+    assert PLAN_CONFIGS["turbo"]["ai_tailorings_per_month"] <= 2_000
+    assert PLAN_CONFIGS["pro"]["annual_price_eur"] == 180
+    assert PLAN_CONFIGS["turbo"]["annual_price_eur"] == 372
+
+
 def test_tailored_cv_pdf_consumes_ai_quota(client: TestClient):
     """Regression: /tailored-cv générait un PDF IA sans consommer le quota ai_tailor."""
     auth = _register(client, "cvquota@example.com", full_name="Quota CV")

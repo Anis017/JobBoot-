@@ -32,7 +32,7 @@ def checkout(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return create_checkout_session(db, user, payload.plan)
+    return create_checkout_session(db, user, payload.plan, payload.billing_cycle)
 
 
 @router.post("/portal")

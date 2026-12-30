@@ -177,6 +177,7 @@ class ApplicationUpdateRequest(BaseModel):
 
 class CheckoutRequest(BaseModel):
     plan: str = Field(pattern="^(pro|turbo)$")
+    billing_cycle: str = Field(default="monthly", pattern="^(monthly|annual)$")
 
 
 class ExtensionAutofillRequest(BaseModel):

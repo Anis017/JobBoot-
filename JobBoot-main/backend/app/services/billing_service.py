@@ -11,8 +11,14 @@ from sqlalchemy.orm import Session
 
 from app.models import User
 from app.settings import PLAN_CONFIGS, get_settings
-def _price_id_for_plan(plan: str) -> str:
+def _price_id_for_plan(plan: str, billing_cycle: str = "monthly") -> str:
     settings = get_settings()
+    if billing_cycle == "annual":
+        if plan == "pro":
+            return settings.stripe_price_pro_annual
+        if plan == "turbo":
+            return settings.stripe_price_turbo_annual
+        return ""
     if plan == "pro":
         return settings.stripe_price_pro
     if plan == "turbo":
@@ -22,14 +28,19 @@ def _price_id_for_plan(plan: str) -> str:
 
 def _plan_for_price_id(price_id: str) -> str:
     settings = get_settings()
-    if price_id and price_id == settings.stripe_price_turbo:
+    if price_id and price_id in {settings.stripe_price_turbo, settings.stripe_price_turbo_annual}:
         return "turbo"
-    if price_id and price_id == settings.stripe_price_pro:
+    if price_id and price_id in {settings.stripe_price_pro, settings.stripe_price_pro_annual}:
         return "pro"
     return "pro"
 
 
-def create_checkout_session(db: Session, user: User, target_plan: str) -> dict[str, Any]:
+def create_checkout_session(
+    db: Session,
+    user: User,
+    target_plan: str,
+    billing_cycle: str = "monthly",
+) -> dict[str, Any]:
     if user.is_owner:
         return {
             "mode": "owner_bypass",
@@ -43,19 +54,26 @@ def create_checkout_session(db: Session, user: User, target_plan: str) -> dict[s
             detail="Plan must be 'pro' or 'turbo'",
         )
 
+    if billing_cycle not in {"monthly", "annual"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="billing_cycle must be 'monthly' or 'annual'",
+        )
+
     settings = get_settings()
-    price_id = _price_id_for_plan(target_plan)
+    price_id = _price_id_for_plan(target_plan, billing_cycle)
 
     if not settings.stripe_secret_key or not price_id:
         if settings.environment == "production":
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Stripe billing is not configured",
+                detail=f"Stripe {billing_cycle} billing is not configured for {target_plan}",
             )
         return {
             "mode": "dev_test",
             "plan": target_plan,
-            "url": f"{settings.frontend_url}/dashboard?billing=dev-checkout&plan={target_plan}",
+            "billing_cycle": billing_cycle,
+            "url": f"{settings.frontend_url}/dashboard?billing=dev-checkout&plan={target_plan}&cycle={billing_cycle}",
             "message": "Stripe keys not configured — use dev checkout simulation endpoint.",
         }
 
@@ -73,9 +91,9 @@ def create_checkout_session(db: Session, user: User, target_plan: str) -> dict[s
         customer=user.stripe_customer_id,
         mode="subscription",
         line_items=[{"price": price_id, "quantity": 1}],
-        success_url=f"{settings.frontend_url}/dashboard?billing=success&plan={target_plan}",
+        success_url=f"{settings.frontend_url}/dashboard?billing=success&plan={target_plan}&cycle={billing_cycle}",
         cancel_url=f"{settings.frontend_url}/dashboard?billing=canceled",
-        metadata={"user_id": str(user.id), "target_plan": target_plan},
+        metadata={"user_id": str(user.id), "target_plan": target_plan, "billing_cycle": billing_cycle},
     )
     return {"mode": "stripe", "url": session.url, "session_id": session.id}
 

@@ -86,15 +86,15 @@ export function HomeClient() {
         lang === "fr"
           ? [
               "50 veilles / jour",
-              "IA & Extension Chrome illimitées",
-              "30 candidatures Email / jour",
-              "Suivi illimité + support prioritaire",
+              "1 000 préparations IA / mois (fair-use)",
+              "5 000 pré-remplissages Chrome / mois",
+              "30 candidatures Email / jour + 5 000 offres",
             ]
           : [
               "50 discoveries / day",
-              "Unlimited AI & Chrome Extension",
-              "30 direct Email applications / day",
-              "Unlimited tracker + priority support",
+              "1,000 AI preparations / month (fair use)",
+              "5,000 Chrome autofills / month",
+              "30 direct Email applies / day + 5,000 jobs",
             ],
     },
   ];
@@ -149,7 +149,7 @@ export function HomeClient() {
   const atsSources = ["Welcome to the Jungle", "Lever", "Greenhouse", "Ashby", "LinkedIn"];
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-white text-[#1d1d1f]">
+    <div className="min-h-screen overflow-x-hidden bg-white text-[#1d1d1f] dark:bg-zinc-950 dark:text-zinc-100">
       <Navbar user={user} />
 
       <main>
@@ -208,7 +208,7 @@ export function HomeClient() {
 
         {/* Interactive Product Window Preview */}
         <section className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-          <div className="rounded-[28px] border border-black/[0.08] bg-gradient-to-b from-[#f5f5f7] to-[#ebebf0] p-2.5 shadow-window sm:p-4">
+          <div className="rounded-[28px] border border-black/[0.08] bg-gradient-to-b from-[#f5f5f7] to-[#ebebf0] p-2.5 shadow-window dark:border-white/10 dark:from-zinc-900 dark:to-zinc-950 sm:p-4">
             <div className="overflow-hidden rounded-[20px] border border-black/[0.06] bg-white">
               {/* Window chrome */}
               <div className="flex items-center justify-between gap-2 border-b border-black/[0.06] bg-[#fafafa] px-4 py-3">
@@ -252,8 +252,8 @@ export function HomeClient() {
                           onClick={() => setSelectedSampleIdx(idx)}
                           className={`w-full rounded-2xl border p-3.5 text-left transition-all ${
                             isActive
-                              ? "border-[#0071e3]/40 bg-[#eef6ff]/65 shadow-sm ring-2 ring-[#0071e3]/10"
-                              : "border-black/[0.06] bg-white hover:border-black/[0.14] hover:bg-[#fbfbfd]"
+                              ? "border-[#0071e3]/40 bg-[#eef6ff]/65 shadow-sm ring-2 ring-[#0071e3]/10 dark:bg-[#0071e3]/15"
+                              : "border-black/[0.06] bg-white hover:border-black/[0.14] hover:bg-[#fbfbfd] dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-zinc-800/80"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -399,7 +399,7 @@ export function HomeClient() {
 
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {/* Feature 1 */}
-            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card">
+            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-zinc-800/80">
               <div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#0071e3] shadow-soft">
                   <Radar className="h-5 w-5" />
@@ -422,7 +422,7 @@ export function HomeClient() {
             </div>
 
             {/* Feature 2 */}
-            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card">
+            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-zinc-800/80">
               <div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-indigo-600 shadow-soft">
                   <Bot className="h-5 w-5" />
@@ -452,7 +452,7 @@ export function HomeClient() {
             </div>
 
             {/* Feature 3 */}
-            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card">
+            <div className="group flex flex-col justify-between rounded-3xl border border-black/[0.06] bg-[#f5f5f7] p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-card dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-zinc-800/80">
               <div>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-emerald-600 shadow-soft">
                   <Chrome className="h-5 w-5" />
@@ -540,11 +540,20 @@ export function HomeClient() {
                         )}
                       </div>
                       <p className="mt-1.5 text-[13px] text-[#6e6e73]">{p.desc}</p>
-                      <div className="mt-6 flex items-baseline gap-1.5">
-                        <span className="tabular-nums text-4xl font-bold tracking-[-0.03em] text-[#1d1d1f]">
-                          {displayPrice}
-                        </span>
-                        <span className="text-[13px] text-[#6e6e73]">{t("perMonth")}</span>
+                      <div className="mt-6">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="tabular-nums text-4xl font-bold tracking-[-0.03em] text-[#1d1d1f]">
+                            {displayPrice}
+                          </span>
+                          <span className="text-[13px] text-[#6e6e73]">{t("perMonth")}</span>
+                        </div>
+                        {annualBilling && p.monthlyPrice > 0 && (
+                          <p className="mt-1 text-[12px] text-[#6e6e73]">
+                            {lang === "fr"
+                              ? `Facturé ${Math.round(p.monthlyPrice * 0.8) * 12}€ / an (-20%)`
+                              : `Billed ${Math.round(p.monthlyPrice * 0.8) * 12}€ / year (-20%)`}
+                          </p>
+                        )}
                       </div>
                       <ul className="mt-7 space-y-3.5">
                         {p.features.map((f) => (
@@ -559,7 +568,11 @@ export function HomeClient() {
                     </div>
 
                     <Link
-                      href={user ? "/dashboard?tab=billing" : "/register"}
+                      href={
+                        user
+                          ? `/dashboard?tab=billing&cycle=${annualBilling ? "annual" : "monthly"}&plan=${p.id}`
+                          : `/register?plan=${p.id}&cycle=${annualBilling ? "annual" : "monthly"}`
+                      }
                       className={`mt-8 block rounded-full py-3 text-center text-[14px] font-semibold transition-all ${
                         p.highlight
                           ? "bg-[#0071e3] text-white shadow-glow hover:-translate-y-0.5 hover:bg-[#0077ed]"

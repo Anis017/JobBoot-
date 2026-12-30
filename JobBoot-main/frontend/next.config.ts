@@ -33,9 +33,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  experimental: {
-    optimizePackageImports: ["lucide-react"],
-  },
+  outputFileTracingRoot: process.cwd(),
   async headers() {
     return [
       {
@@ -44,7 +42,15 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/_next/static/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+        headers: [
+          {
+            key: "Cache-Control",
+            value:
+              process.env.NODE_ENV === "production"
+                ? "public, max-age=31536000, immutable"
+                : "no-store, must-revalidate",
+          },
+        ],
       },
       {
         source: "/:path*\\.(svg|png|jpg|jpeg|gif|webp|ico|woff2?)",

@@ -32,6 +32,7 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
         "name_fr": "Gratuit",
         "name_en": "Free",
         "price_eur": 0,
+        "annual_price_eur": 0,
         "ai_tailorings_per_month": 5,
         "scrapes_per_day": 1,
         "email_applies_per_day": 0,
@@ -43,6 +44,7 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
         "name_fr": "Pro",
         "name_en": "Pro",
         "price_eur": 19,
+        "annual_price_eur": 180,
         "ai_tailorings_per_month": 100,
         "scrapes_per_day": 10,
         "email_applies_per_day": 10,
@@ -54,17 +56,20 @@ PLAN_CONFIGS: dict[str, dict[str, Any]] = {
         "name_fr": "Turbo Auto-Apply",
         "name_en": "Turbo Auto-Apply",
         "price_eur": 39,
-        "ai_tailorings_per_month": 999_999,
+        "annual_price_eur": 372,
+        # Fair-use caps protect unit economics against automated abuse while remaining effectively unlimited for human job hunts.
+        "ai_tailorings_per_month": 1_000,
         "scrapes_per_day": 50,
         "email_applies_per_day": 30,
-        "extension_autofills_per_month": 999_999,
-        "max_tracked_jobs": 999_999,
+        "extension_autofills_per_month": 5_000,
+        "max_tracked_jobs": 5_000,
         "unlimited": True,
     },
     "owner": {
         "name_fr": "Fondateur (Gratuit Illimité)",
         "name_en": "Owner (Free Unlimited)",
         "price_eur": 0,
+        "annual_price_eur": 0,
         "ai_tailorings_per_month": 999_999,
         "scrapes_per_day": 999_999,
         "email_applies_per_day": 999_999,
@@ -117,6 +122,8 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     stripe_price_pro: str = ""
     stripe_price_turbo: str = ""
+    stripe_price_pro_annual: str = ""
+    stripe_price_turbo_annual: str = ""
 
     # Email Apply (SMTP)
     smtp_host: str = ""
